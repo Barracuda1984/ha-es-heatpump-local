@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Run a local Home Assistant on http://localhost:8124 with this integration.
+# Port 8124 so it can run next to other dev instances on 8123.
+# The config lives in ./config (gitignored); custom_components/amitime_local
+# is linked into it, so code changes only need an HA restart.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+PORT=8124
+
+if [ ! -x .venv-dev/bin/hass ]; then
+    echo "Run scripts/setup first." >&2
+    exit 1
+fi
+if ss -ltn 2>/dev/null | grep -q ":${PORT} "; then
+    echo "Port ${PORT} is already in use." >&2
+    exit 1
+fi
+
+mkdir -p config/custom_components config/.storage
+if [ -d custom_components/amitime_local ]; then
+    ln -sfn ../../custom_components/amitime_local config/custom_components/amitime_local
+fi
+if [ ! -f config/configuration.yaml ]; then
+    cat > config/configuration.yaml <<YAML
+# Local dev instance for Amitime Local (created by scripts/develop)
+# General settings (language, location, units) are left to onboarding and
+# the UI: any homeassistant: keys here would lock them in Settings → General.
+# The port lives in .storage/http: since HA 2026.11 an http: block here is
+# only a trial that reverts to 8123 unless confirmed in the UI.
+default_config:
+
+logger:
+  default: warning
+  logs:
+    custom_components.amitime_local: debug
+YAML
+fi
+if [ ! -f config/.storage/http ]; then
+    cat > config/.storage/http <<JSON
+{"version": 3, "minor_version": 1, "key": "http", "data": {
+  "stable": {"server_port": ${PORT}, "cors_allowed_origins": ["https://cast.home-assistant.io"],
+             "login_attempts_threshold": -1, "ip_ban_enabled": true, "ssl_profile": "intermediate_v6",
+             "use_x_frame_options": true, "created_at": "2026-01-01T00:00:00+00:00",
+             "error": null, "error_message": null},
+  "pending": null, "yaml_migration_done": true}}
+JSON
+fi
+
+echo "Home Assistant: http://localhost:${PORT}"
+echo "Simulated W600: scripts/simulator.py <capture.bin> (in another terminal),"
+echo "then add the integration with host 127.0.0.1, port 8899."
+# Exit code 100 is a restart requested from the UI; without a supervisor we do it here.
+while true; do
+    code=0
+    .venv-dev/bin/hass --config "${PWD}/config" --debug || code=$?
+    [ "$code" -eq 100 ] || exit "$code"
+    echo "Restart requested, starting again..."
+done

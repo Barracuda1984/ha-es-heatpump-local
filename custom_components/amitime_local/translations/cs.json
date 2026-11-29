@@ -1,0 +1,152 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "WiFi modul tepelného čerpadla",
+        "description": "Home Assistant se připojí k socketu A modulu USR-W600 a jen poslouchá: do tepelného čerpadla nic neposílá a cloud myheatpump.com funguje dál. Ověření čeká na první data z čerpadla, což může trvat až 30 sekund.",
+        "data": {
+          "host": "Adresa",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "IP adresa nebo název WiFi modulu USR-W600 ve vnitřní jednotce tepelného čerpadla.",
+          "port": "Port socketu A WiFi modulu (TCP server, výchozí 8899)."
+        }
+      },
+      "reconfigure": {
+        "title": "Změna adresy WiFi modulu",
+        "description": "Musí jít o stejné tepelné čerpadlo (stejný WiFi modul). Ověření čeká na data z čerpadla, až 30 sekund.",
+        "data": {
+          "host": "Adresa",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "IP adresa nebo název WiFi modulu USR-W600 ve vnitřní jednotce tepelného čerpadla.",
+          "port": "Port socketu A WiFi modulu (TCP server, výchozí 8899)."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Nelze se připojit. Zkontrolujte adresu a že socket A je na tomto portu TCP server.",
+      "no_data": "Připojeno, ale z tepelného čerpadla nepřišla do 30 sekund žádná data. Zkontrolujte, že socket A je v transparentním režimu a čerpadlo je zapnuté.",
+      "unknown": "Neočekávaná chyba, viz log."
+    },
+    "abort": {
+      "already_configured": "Toto tepelné čerpadlo už je nastavené.",
+      "reconfigure_successful": "Adresa byla změněna.",
+      "wrong_device": "Na této adrese odpovídá jiné tepelné čerpadlo (jiný WiFi modul)."
+    }
+  },
+  "device": {
+    "heat_pump": {
+      "name": "Tepelné čerpadlo"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "pump_p0": {
+        "name": "Čerpadlo P0"
+      },
+      "pump_p1": {
+        "name": "Čerpadlo P1"
+      },
+      "pump_p2": {
+        "name": "Čerpadlo P2"
+      },
+      "electric_heater": {
+        "name": "Elektrické topení"
+      },
+      "defrost": {
+        "name": "Odtávání"
+      }
+    },
+    "sensor": {
+      "working_mode": {
+        "name": "Provozní režim",
+        "state": {
+          "standby": "Pohotovost",
+          "hot_water": "Teplá voda",
+          "heating": "Topení"
+        }
+      },
+      "water_outlet_temperature": {
+        "name": "Teplota výstupní vody"
+      },
+      "water_inlet_temperature": {
+        "name": "Teplota vstupní vody"
+      },
+      "refrigerant_liquid_temperature": {
+        "name": "Teplota kapalného chladiva"
+      },
+      "hot_water_temperature": {
+        "name": "Teplota teplé vody"
+      },
+      "heating_water_temperature": {
+        "name": "Teplota topné vody"
+      },
+      "mixing_valve_1_temperature": {
+        "name": "Teplota za směšovacím ventilem 1"
+      },
+      "mixing_valve_2_temperature": {
+        "name": "Teplota za směšovacím ventilem 2"
+      },
+      "room_temperature": {
+        "name": "Teplota místnosti"
+      },
+      "target_temperature": {
+        "name": "Požadovaná teplota"
+      },
+      "outdoor_temperature": {
+        "name": "Venkovní teplota"
+      },
+      "compressor_frequency": {
+        "name": "Frekvence kompresoru"
+      },
+      "compressor_current": {
+        "name": "Proud kompresoru"
+      },
+      "compressor_level": {
+        "name": "Stupeň výkonu kompresoru"
+      },
+      "supply_voltage": {
+        "name": "Napájecí napětí"
+      },
+      "fan_1_speed": {
+        "name": "Otáčky ventilátoru 1"
+      },
+      "fan_2_speed": {
+        "name": "Otáčky ventilátoru 2"
+      },
+      "expansion_valve_opening": {
+        "name": "Otevření expanzního ventilu"
+      },
+      "discharge_pressure": {
+        "name": "Tlak na výtlaku"
+      },
+      "suction_pressure": {
+        "name": "Tlak na sání"
+      },
+      "discharge_temperature": {
+        "name": "Teplota na výtlaku"
+      },
+      "suction_temperature": {
+        "name": "Teplota na sání"
+      },
+      "outdoor_coil_temperature": {
+        "name": "Teplota venkovního výměníku"
+      },
+      "electric_heater_run_time": {
+        "name": "Doba chodu elektrického topení"
+      },
+      "hot_water_heater_run_time": {
+        "name": "Doba chodu topného tělesa v bojleru"
+      },
+      "heating_heater_run_time": {
+        "name": "Doba chodu záložního topení"
+      },
+      "panel_software": {
+        "name": "Software panelu"
+      }
+    }
+  }
+}

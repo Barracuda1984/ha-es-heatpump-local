@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+.venv-dev/
+env/
+
+# Home Assistant local dev instance
+config/
+*.db
+*.log
+home-assistant.log*
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Original photos (publish only resized/redacted copies in docs/images)
+*.heic
+
+# Raw W600 captures contain the device MAC; tests use anonymised fixtures only
+*.bin
+captures/

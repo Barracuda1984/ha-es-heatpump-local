@@ -1,0 +1,152 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Heat pump Wi-Fi module",
+        "description": "Home Assistant connects to the USR-W600's Socket A and only listens: nothing is sent to the heat pump and the myheatpump.com cloud keeps working. Checking the connection waits for the first data from the heat pump, which can take up to 30 seconds.",
+        "data": {
+          "host": "Host",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "IP address or host name of the USR-W600 Wi-Fi module in the heat pump's indoor unit.",
+          "port": "Socket A port of the Wi-Fi module (TCP server, 8899 by default)."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the Wi-Fi module address",
+        "description": "The heat pump must be the same one (same Wi-Fi module). Checking waits for data from the heat pump, up to 30 seconds.",
+        "data": {
+          "host": "Host",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "IP address or host name of the USR-W600 Wi-Fi module in the heat pump's indoor unit.",
+          "port": "Socket A port of the Wi-Fi module (TCP server, 8899 by default)."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect. Check the address and that Socket A is a TCP server on this port.",
+      "no_data": "Connected, but no data from the heat pump within 30 seconds. Check that Socket A is in transparent mode and the heat pump is powered on.",
+      "unknown": "Unexpected error, see the log."
+    },
+    "abort": {
+      "already_configured": "This heat pump is already configured.",
+      "reconfigure_successful": "The address was updated.",
+      "wrong_device": "A different heat pump answers at this address (different Wi-Fi module)."
+    }
+  },
+  "device": {
+    "heat_pump": {
+      "name": "Heat pump"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "pump_p0": {
+        "name": "Pump P0"
+      },
+      "pump_p1": {
+        "name": "Pump P1"
+      },
+      "pump_p2": {
+        "name": "Pump P2"
+      },
+      "electric_heater": {
+        "name": "Electric heater"
+      },
+      "defrost": {
+        "name": "Defrost"
+      }
+    },
+    "sensor": {
+      "working_mode": {
+        "name": "Working mode",
+        "state": {
+          "standby": "Standby",
+          "hot_water": "Hot water",
+          "heating": "Heating"
+        }
+      },
+      "water_outlet_temperature": {
+        "name": "Water outlet temperature"
+      },
+      "water_inlet_temperature": {
+        "name": "Water inlet temperature"
+      },
+      "refrigerant_liquid_temperature": {
+        "name": "Refrigerant liquid temperature"
+      },
+      "hot_water_temperature": {
+        "name": "Hot water temperature"
+      },
+      "heating_water_temperature": {
+        "name": "Heating water temperature"
+      },
+      "mixing_valve_1_temperature": {
+        "name": "Mixing valve 1 temperature"
+      },
+      "mixing_valve_2_temperature": {
+        "name": "Mixing valve 2 temperature"
+      },
+      "room_temperature": {
+        "name": "Room temperature"
+      },
+      "target_temperature": {
+        "name": "Target temperature"
+      },
+      "outdoor_temperature": {
+        "name": "Outdoor temperature"
+      },
+      "compressor_frequency": {
+        "name": "Compressor frequency"
+      },
+      "compressor_current": {
+        "name": "Compressor current"
+      },
+      "compressor_level": {
+        "name": "Compressor level"
+      },
+      "supply_voltage": {
+        "name": "Supply voltage"
+      },
+      "fan_1_speed": {
+        "name": "Fan 1 speed"
+      },
+      "fan_2_speed": {
+        "name": "Fan 2 speed"
+      },
+      "expansion_valve_opening": {
+        "name": "Expansion valve opening"
+      },
+      "discharge_pressure": {
+        "name": "Discharge pressure"
+      },
+      "suction_pressure": {
+        "name": "Suction pressure"
+      },
+      "discharge_temperature": {
+        "name": "Discharge temperature"
+      },
+      "suction_temperature": {
+        "name": "Suction temperature"
+      },
+      "outdoor_coil_temperature": {
+        "name": "Outdoor coil temperature"
+      },
+      "electric_heater_run_time": {
+        "name": "Electric heater run time"
+      },
+      "hot_water_heater_run_time": {
+        "name": "Hot water tank heater run time"
+      },
+      "heating_heater_run_time": {
+        "name": "Heating backup heater run time"
+      },
+      "panel_software": {
+        "name": "Panel software"
+      }
+    }
+  }
+}

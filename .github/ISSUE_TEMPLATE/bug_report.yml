@@ -1,0 +1,63 @@
+name: Bug report
+description: Something does not work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! For general questions use [Discussions](https://github.com/Barracuda1984/ha-es-heatpump-local/discussions) instead.
+        **Please attach the diagnostics file** (device page → ⋮ → Download diagnostics). The address and the Wi-Fi module's MAC are removed from it; it holds the raw values, which is what most problems need.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: What did you expect and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Integration version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version
+      description: Settings → About
+      placeholder: "2026.11.0"
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Heat pump
+      description: Brand and model from the rating plate, and the panel software (sensor "Panel software")
+      placeholder: "ES AWC6/19-R32-M indoor controller + 15 kW monobloc, panel software 218"
+    validations:
+      required: true
+  - type: input
+    id: module
+    attributes:
+      label: Wi-Fi module
+      description: Model and firmware (module web page → System Status), and the Socket A settings
+      placeholder: "USR-W600, firmware V3.0.0, Socket A TCP server port 8899, transparent"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Debug logs
+      description: |
+        Enable debug logging in `configuration.yaml`, restart HA, reproduce the problem and paste the relevant lines:
+        ```yaml
+        logger:
+          default: warning
+          logs:
+            custom_components.amitime_local: debug
+        ```
+      render: text
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional context
+      description: Screenshots, the diagnostics file, anything else that might help. Please do not post screenshots of the myheatpump.com portal header: it shows your name and the module's MAC.

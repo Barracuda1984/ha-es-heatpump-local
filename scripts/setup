@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Create the two virtual environments:
+#   .venv      tests (pytest-homeassistant-custom-component pins its own HA)
+#   .venv-dev  Home Assistant for the local dev instance (scripts/develop)
+# Kept apart so HA's runtime installs do not touch the pinned test dependencies.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if command -v uv >/dev/null; then
+    [ -d .venv ] || uv venv --python "$(command -v python3)" .venv
+    uv pip install --python .venv/bin/python -r requirements_test.txt
+    [ -d .venv-dev ] || uv venv --python "$(command -v python3)" .venv-dev  # HA needs Python >= 3.14
+    uv pip install --python .venv-dev/bin/python "homeassistant>=2026.3"
+else
+    [ -d .venv ] || python3 -m venv .venv
+    .venv/bin/pip install -r requirements_test.txt
+    [ -d .venv-dev ] || python3 -m venv .venv-dev
+    .venv-dev/bin/pip install "homeassistant>=2026.3"
+fi
+.venv-dev/bin/hass --version

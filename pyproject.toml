@@ -1,0 +1,13 @@
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+timeout = 30  # a hung socket test fails instead of blocking the run
+# suppress homeassistant deprecation noise
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.coverage.run]
+source = ["custom_components/amitime_local"]
+omit = ["tests/*"]
+
+[tool.coverage.report]
+show_missing = true

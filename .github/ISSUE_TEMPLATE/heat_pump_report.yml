@@ -1,0 +1,58 @@
+name: Heat pump report
+description: Report whether the integration works with your heat pump — builds the compatibility table and the value map
+title: "[Heat pump report] "
+labels: ["compatibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The integration is developed on one **ES Energy Save** monobloc (panel software 218). Amitime builds the same units for other brands (Heiko Thermal, Neoheat, …), and other panel software may send more or different values. Every report helps.
+        **Please attach the diagnostics file** (device page → ⋮ → Download diagnostics): its `live` and `settings` lists are the raw values by position, with the address and MAC removed.
+  - type: input
+    id: model
+    attributes:
+      label: Heat pump
+      description: Brand, indoor and outdoor model from the rating plates
+      placeholder: "ES AWC6/19-R32-M + AWC15 monobloc"
+    validations:
+      required: true
+  - type: input
+    id: software
+    attributes:
+      label: Panel software
+      description: Sensor "Panel software" in HA, or the portal's "Software Version"
+      placeholder: "218"
+  - type: input
+    id: version
+    attributes:
+      label: Integration version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: overall
+    attributes:
+      label: Overall result
+      options:
+        - Works fully
+        - Works partially
+        - Does not work
+    validations:
+      required: true
+  - type: checkboxes
+    id: features
+    attributes:
+      label: What matches the panel display or the myheatpump.com portal?
+      options:
+        - label: Water temperatures (outlet, inlet, hot water, heating water)
+        - label: Outdoor temperature
+        - label: Working mode (standby / hot water / heating)
+        - label: Compressor frequency and current
+        - label: Pumps P0–P2
+        - label: Electric heater and its run time
+        - label: Defrost
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Values that are wrong or missing, and what the portal shows instead (with the time, so it can be matched to the diagnostics). Cooling mode values are especially welcome.
