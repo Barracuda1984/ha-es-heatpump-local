@@ -83,7 +83,7 @@ scripts/simulator.py capture.bin --speed 10   # fake Socket A on 127.0.0.1:8899
 scripts/develop            # Home Assistant on http://localhost:8124 with the integration linked in
 ```
 
-CI runs HACS validation, hassfest and the tests. To run hassfest locally:
+CI runs HACS validation, hassfest and the tests; the tests fail if coverage drops below 95 %. To run hassfest locally:
 
 ```bash
 docker run --rm -v "$PWD":/github/workspace ghcr.io/home-assistant/hassfest
