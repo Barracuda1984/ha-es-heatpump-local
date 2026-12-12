@@ -42,9 +42,30 @@ SETTINGS_VALUES = (
 
 def build_frame(frame_type: int, values: tuple[float, ...], identity: bytes = IDENTITY) -> bytes:
     """Build a frame the way the panel does (test helper only)."""
-    body = bytes([frame_type, 0, 0]) + struct.pack(f"<{len(values)}f", *values)
+    return build_frame_from_payload(
+        frame_type, struct.pack(f"<{len(values)}f", *values), identity
+    )
+
+
+def build_frame_from_payload(
+    frame_type: int, payload: bytes, identity: bytes = IDENTITY
+) -> bytes:
+    """Build a frame around raw payload bytes."""
+    body = bytes([frame_type, 0, 0]) + payload
     checked = identity + len(body).to_bytes(2, "little") + body
     return b"\xaa\x55" + checked + crc16_modbus(checked).to_bytes(2, "little") + b"\x3a"
+
+
+def build_fault_frame(bits: int, count: float, values: tuple[float, ...] = LIVE_VALUES) -> bytes:
+    """Live frame with the fault bit field (idx 0, raw u32) and fault count (idx 4) set.
+
+    As seen on 2026-12-12 with E05 + E06 on the panel: bits 0x00060000, count 2.
+    """
+    rest = list(values[1:])
+    rest[3] = count  # idx 4
+    return build_frame_from_payload(
+        1, bits.to_bytes(4, "little") + struct.pack(f"<{len(rest)}f", *rest)
+    )
 
 
 LIVE_FRAME = build_frame(1, LIVE_VALUES)

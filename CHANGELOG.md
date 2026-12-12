@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Config flow: the module's address and port, checked by waiting for the first frame; the module's MAC address is the unique ID; reconfigure flow for a new address.
 - Sensors: working mode, water outlet/inlet, hot water, heating water, mixing valve, room, target and outdoor temperatures, compressor frequency, current and level, supply voltage, fan speeds, expansion valve, refrigerant pressures and temperatures, heater run times, panel software.
 - Binary sensors: circulation pumps P0–P2, electric heater, defrost.
+- Fault entities: a Fault binary sensor (on while the panel reports a fault), and diagnostic sensors Active faults and Fault bits (raw bit field with the set bits and a guess of the panel codes). Based on one incident (E05 + E06); the bit ↔ code mapping is not confirmed yet.
 - Entities become unavailable after 60 seconds without data and recover with the next frame.
-- Diagnostics download with the raw live and settings values; address and MAC address redacted.
+- Diagnostics download with the raw live and settings values and the fault bits in hex; address and MAC address redacted.
 - English and Czech translations.

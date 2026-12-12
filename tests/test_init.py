@@ -14,7 +14,7 @@ from pytest_homeassistant_custom_component.components.diagnostics import (
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
+from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE, EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -23,7 +23,14 @@ from custom_components.amitime_local.const import CONF_HOST, CONF_PORT, DOMAIN
 from custom_components.amitime_local.sensor import SENSOR_DESCRIPTIONS
 
 from .conftest import FakeSocketA
-from .frames import LIVE_FRAME, LIVE_VALUES, MAC, SETTINGS_FRAME, build_frame
+from .frames import (
+    LIVE_FRAME,
+    LIVE_VALUES,
+    MAC,
+    SETTINGS_FRAME,
+    build_fault_frame,
+    build_frame,
+)
 
 
 @pytest.fixture
@@ -80,6 +87,9 @@ async def test_live_frame_sets_states(
         "binary_sensor.heat_pump_pump_p2": STATE_OFF,
         "binary_sensor.heat_pump_electric_heater": STATE_OFF,
         "binary_sensor.heat_pump_defrost": STATE_OFF,
+        "binary_sensor.heat_pump_fault": STATE_OFF,
+        "sensor.heat_pump_active_faults": "0",
+        "sensor.heat_pump_fault_bits": "0x00000000",
     }
     for entity_id, state in expect.items():
         assert hass.states.get(entity_id).state == state, entity_id
@@ -99,7 +109,7 @@ async def test_disabled_by_default(hass: HomeAssistant, entry: MockConfigEntry) 
     assert disabled == {"refrigerant_liquid_temperature"}
     assert len(er.async_entries_for_config_entry(registry, entry.entry_id)) == len(
         SENSOR_DESCRIPTIONS
-    ) + 5
+    ) + 6
 
 
 async def test_unknown_mode_and_missing_values(
@@ -151,6 +161,49 @@ async def test_heater_and_defrost(
     assert hass.states.get("binary_sensor.heat_pump_defrost").state == defrost
 
 
+@pytest.mark.parametrize(
+    ("bits", "count", "fault", "set_bits", "codes"),
+    [
+        # 2026-12-12: E05 + E06 on the panel.
+        (0x00060000, 2.0, STATE_ON, [17, 18], ["E05", "E06"]),
+        # Either value alone counts as a fault.
+        (0x00000000, 1.0, STATE_ON, [], []),
+        # A low bit has no code guess (bit - 12 < 1).
+        (0x00000004, 0.0, STATE_ON, [2], []),
+        # Count missing: the bit field alone decides.
+        (0x00020000, float("nan"), STATE_ON, [17], ["E05"]),
+        (0x00000000, float("nan"), "unknown", [], []),
+    ],
+)
+async def test_faults(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    socket_a: FakeSocketA,
+    bits: int,
+    count: float,
+    fault: str,
+    set_bits: list[int],
+    codes: list[str],
+) -> None:
+    await _push(hass, socket_a, build_fault_frame(bits, count))
+    assert hass.states.get("binary_sensor.heat_pump_fault").state == fault
+    fault_bits = hass.states.get("sensor.heat_pump_fault_bits")
+    assert fault_bits.state == f"0x{bits:08X}"
+    assert fault_bits.attributes["bits"] == set_bits
+    assert fault_bits.attributes["codes_guess"] == codes
+    expected_count = "unknown" if count != count else str(int(count))
+    assert hass.states.get("sensor.heat_pump_active_faults").state == expected_count
+
+
+async def test_fault_entities_are_diagnostic_except_the_flag(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    registry = er.async_get(hass)
+    assert registry.async_get("binary_sensor.heat_pump_fault").entity_category is None
+    for entity_id in ("sensor.heat_pump_active_faults", "sensor.heat_pump_fault_bits"):
+        assert registry.async_get(entity_id).entity_category is EntityCategory.DIAGNOSTIC
+
+
 async def test_stale_data_makes_entities_unavailable(
     hass: HomeAssistant, entry: MockConfigEntry, socket_a: FakeSocketA
 ) -> None:
@@ -179,6 +232,7 @@ async def test_diagnostics_redacted(
     assert diag["connection"]["connected"] is True
     assert diag["connection"]["frames"] == 2
     assert diag["live"] == list(LIVE_VALUES)
+    assert diag["live_fault_bits"] == "0x00000000"
     assert len(diag["settings"]) == 138
     assert MAC not in str(diag)
 

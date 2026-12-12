@@ -112,6 +112,8 @@ Entities update whenever the heat pump sends data (every 10 seconds). They becom
 | Electric heater run time | h | "AH Working Time" |
 | Hot water tank heater run time | h | "HWTBH Working Time" |
 | Heating backup heater run time | h | "HBH Working Time" |
+| Active faults | – | Diagnostic. Number of active faults (unverified, see [Faults](#faults)) |
+| Fault bits | – | Diagnostic. Raw fault bit field, e.g. `0x00060000`; attributes list the set bits and a guess of the panel codes |
 | Panel software | – | Diagnostic |
 
 ### Binary sensors
@@ -120,13 +122,24 @@ Entities update whenever the heat pump sends data (every 10 seconds). They becom
 |--------|---------|
 | Pump P0 / P1 / P2 | The circulation pump runs |
 | Electric heater | The electric heater runs (its run time counts up) |
+| Fault | The panel reports a fault (any fault bit set or a non-zero fault count). Use this one in automations. |
 | Defrost | The outdoor unit defrosts: compressor running, outdoor fan stopped, expansion valve shut. The panel has no defrost flag that we know of; this pattern matched every defrost seen so far and nothing else. |
 
 The settings frame is received but not turned into entities yet; its values are in the diagnostics.
 
+### Faults
+
+Seen once so far (panel software 218): the panel showed **E05** and **E06** and the live frame carried the fault bits `0x00060000` (bits 17 and 18) and a fault count of 2. Both are 0 in normal operation. So:
+
+- **Fault** (on/off) is reliable for that incident and is the entity to automate on.
+- **Active faults** is probably the number of faults shown on the panel.
+- **Codes (guess)** on **Fault bits** assumes bit *n* = code E(*n* − 12). One incident cannot prove which bit belongs to which code.
+
+**When your panel shows a fault**, please download the diagnostics while it is active and open an issue with the code(s) from the panel. That is how the bit ↔ code table grows.
+
 ## Diagnostics
 
-Device page → ⋮ → **Download diagnostics**. The file holds the connection state, frame counters and the raw live and settings values by position. The module's address and MAC address are removed. Please attach it to bug and compatibility reports.
+Device page → ⋮ → **Download diagnostics**. The file holds the connection state, frame counters, the raw live and settings values by position and the fault bits in hex. The module's address and MAC address are removed. Please attach it to bug and compatibility reports.
 
 ## Known limitations
 

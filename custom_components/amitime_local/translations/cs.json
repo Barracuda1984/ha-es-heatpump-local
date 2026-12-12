@@ -58,6 +58,9 @@
       },
       "defrost": {
         "name": "Odtávání"
+      },
+      "fault": {
+        "name": "Porucha"
       }
     },
     "sensor": {
@@ -143,6 +146,20 @@
       },
       "heating_heater_run_time": {
         "name": "Doba chodu záložního topení"
+      },
+      "active_faults": {
+        "name": "Aktivní poruchy"
+      },
+      "fault_bits": {
+        "name": "Bity poruch",
+        "state_attributes": {
+          "bits": {
+            "name": "Nastavené bity"
+          },
+          "codes_guess": {
+            "name": "Kódy poruch (odhad)"
+          }
+        }
       },
       "panel_software": {
         "name": "Software panelu"

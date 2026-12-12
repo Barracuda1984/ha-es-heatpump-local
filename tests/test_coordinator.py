@@ -33,6 +33,7 @@ async def test_frames_update_data(hass: HomeAssistant) -> None:
 
     coordinator._handle_frame(parse_frame(LIVE_FRAME))
     assert coordinator.data.live == LIVE_VALUES
+    assert coordinator.data.live_raw == parse_frame(LIVE_FRAME).raw
     assert coordinator.data.live_updated is not None
     assert coordinator.data.settings is None
 

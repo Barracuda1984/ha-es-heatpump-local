@@ -36,3 +36,7 @@ class AmitimeEntity(CoordinatorEntity[AmitimeCoordinator]):
     def _value(self, index: int) -> float | None:
         live = self.coordinator.data.live
         return live[index] if live is not None and index < len(live) else None
+
+    def _raw(self, index: int) -> int | None:
+        raw = self.coordinator.data.live_raw
+        return raw[index] if raw is not None and index < len(raw) else None

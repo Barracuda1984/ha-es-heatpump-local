@@ -58,6 +58,9 @@
       },
       "defrost": {
         "name": "Defrost"
+      },
+      "fault": {
+        "name": "Fault"
       }
     },
     "sensor": {
@@ -143,6 +146,20 @@
       },
       "heating_heater_run_time": {
         "name": "Heating backup heater run time"
+      },
+      "active_faults": {
+        "name": "Active faults"
+      },
+      "fault_bits": {
+        "name": "Fault bits",
+        "state_attributes": {
+          "bits": {
+            "name": "Set bits"
+          },
+          "codes_guess": {
+            "name": "Fault codes (guess)"
+          }
+        }
       },
       "panel_software": {
         "name": "Panel software"

@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 from pathlib import Path
+import struct
 
 import pytest
 
 from custom_components.amitime_local.protocol import (
     FRAME_TYPE_LIVE,
     FRAME_TYPE_SETTINGS,
+    LIVE_FAULT_BITS,
+    LIVE_FAULT_COUNT,
     Frame,
     FrameDecoder,
     FrameError,
@@ -23,6 +26,7 @@ from .frames import (
     MAC,
     SETTINGS_FRAME,
     SETTINGS_VALUES,
+    build_fault_frame,
     build_frame,
 )
 
@@ -50,6 +54,24 @@ def test_parse_settings_frame() -> None:
     assert frame.frame_type == FRAME_TYPE_SETTINGS
     assert frame.values == SETTINGS_VALUES
     assert len(frame.values) == 138
+
+
+def test_raw_words_keep_the_fault_bit_field() -> None:
+    """Idx 0 is a bit field sent as raw u32 (2026-12-12: E05 + E06 gave 0x00060000).
+
+    Read as float32 it is a denormal; the raw word must survive unchanged.
+    """
+    frame = parse_frame(build_fault_frame(0x00060000, 2.0))
+    assert frame.raw[LIVE_FAULT_BITS] == 0x00060000
+    assert frame.values[LIVE_FAULT_BITS] == pytest.approx(5.51013e-40)
+    assert frame.values[LIVE_FAULT_COUNT] == 2.0
+    assert frame.values[5:] == LIVE_VALUES[5:]
+
+
+def test_raw_words_match_the_values() -> None:
+    frame = parse_frame(LIVE_FRAME)
+    assert len(frame.raw) == len(frame.values)
+    assert frame.raw[5] == struct.unpack("<I", struct.pack("<f", 53.87))[0]
 
 
 def test_float32_noise_is_rounded() -> None:
@@ -169,3 +191,7 @@ def test_local_captures_decode_cleanly() -> None:
         assert decoder.errors == 0, (path.name, decoder.last_error)
         assert {f.frame_type for f in frames} <= {FRAME_TYPE_LIVE, FRAME_TYPE_SETTINGS}
         assert all(len(f.values) >= 45 for f in frames)
+        # No fault during the captures (2026-11-29, normal operation).
+        live = [f for f in frames if f.frame_type == FRAME_TYPE_LIVE]
+        assert all(f.raw[LIVE_FAULT_BITS] == 0 for f in live), path.name
+        assert all(f.values[LIVE_FAULT_COUNT] == 0 for f in live), path.name

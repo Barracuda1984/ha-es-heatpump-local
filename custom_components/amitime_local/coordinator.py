@@ -30,6 +30,7 @@ class HeatPumpData:
     """Latest values. Timestamps do not count for equality, so a repeated frame is not an update."""
 
     live: tuple[float | None, ...] | None = None
+    live_raw: tuple[int, ...] | None = None  # the live payload as u32 words, for bit fields
     settings: tuple[float | None, ...] | None = None
     live_updated: datetime | None = field(default=None, compare=False)
     settings_updated: datetime | None = field(default=None, compare=False)
@@ -79,7 +80,7 @@ class AmitimeCoordinator(DataUpdateCoordinator[HeatPumpData]):
             return
         now = dt_util.utcnow()
         if frame.frame_type == FRAME_TYPE_LIVE:
-            new = replace(self.data, live=frame.values, live_updated=now)
+            new = replace(self.data, live=frame.values, live_raw=frame.raw, live_updated=now)
         elif frame.frame_type == FRAME_TYPE_SETTINGS:
             new = replace(self.data, settings=frame.values, settings_updated=now)
         else:
