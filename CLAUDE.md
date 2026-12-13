@@ -29,7 +29,7 @@ AA 55 | identity (8 B) | length (2 B, LE) | type (1 B) | 00 00 | payload: float3
 ## Architecture
 
 - `protocol.py`: `FrameDecoder` / `parse_frame` (see above). `Frame.values` are the cleaned floats, `Frame.raw` the same payload as u32 words (for the fault words idx 0 and 1). No HA imports.
-- `faults.py`: fault bits → panel codes, only from a table of observed incidents (`FAULT_CODES`, keyed by word **and** bit: bit 18 is E06? in word 0 and S05 in word 1). No HA imports.
+- `faults.py`: fault bits → panel codes and severity. `VERIFIED` holds observed (word, bit) → code (only S05 so far); every other bit is a guess (word 0: E = bit − 12, word 1: S = bit − 13), labelled with `?`. `CODES` = E01–E19 and S01–S12 with name and severity from the ES installation manual R32 V8 v3.1, Appendix A (`reference/`, not in git). No HA imports.
 - `client.py`: `async_probe()` (config flow: connect, wait for the first frame, return it for the MAC) and `W600Listener.run()` (keeps Socket A open, reconnects with growing delays, renews the connection after `IDLE_TIMEOUT` of silence, logs only the first failure in a row as a warning). **Never writes to the socket**: tests assert the fake server received nothing. No HA imports.
 - `coordinator.py`: `AmitimeCoordinator` (push). Frames call `async_set_updated_data`; identical repeats only refresh timestamps. The 30 s update interval only fires when frames stop and fails once live data is older than `STALE_AFTER` (60 s). Frames whose MAC differs from the entry's unique ID are counted and ignored.
 - Socket A takes several clients at once (verified 2026-11-29: the integration's client next to a sniffer, both got every frame).
@@ -64,7 +64,7 @@ AA 55 | identity (8 B) | length (2 B, LE) | type (1 B) | 00 00 | payload: float3
 
 ## Still unverified
 
-- Fault bit ↔ panel code: only from observed incidents, never a formula (the old "E = bit − 12" guess failed: S05 is bit 18 of word 1). Verified: w1:18 = S05 (single fault). Unconfirmed: which of w0:17 / w0:18 is E05 and which E06 (seen together). One word per code group (0 = E, 1 = S) is a hypothesis. Idx 4 counts E faults only (hypothesis; S05 was not counted).
+- Fault bit ↔ panel code: the per-word guess (word 0: E = bit − 12, word 1: S = bit − 13) fits E05/E06 and S05 only; the first S07 should be w1:20 if it holds. A single formula across words is wrong (bit 18 = E06? in word 0, S05 in word 1). P and F codes: no word known (candidates: live idx 13–15, 17–19, all 0 in the captures). Verified: w1:18 = S05 (single fault). Unconfirmed: which of w0:17 / w0:18 is E05 and which E06 (seen together). One word per code group (0 = E, 1 = S) is a hypothesis. Idx 4 counts E faults only (hypothesis; S05 was not counted).
 - During S05 the outdoor-unit values (idx 23–28, 32) freeze at their last value instead of going to 0; idx 39–41 changed when the unit came back.
 - Working mode value for cooling (2 = heating and 1 = hot water verified on 2026-11-29 at the end of a hot water cycle).
 - Fields 16 (follows P0), 20 (always 1, openHAB "Thermostat"?), 33 (goes 1 about 6 min before each defrost and 0 in its middle, seen twice: "defrost pending"?), 40, 41; pressures gauge vs. absolute.

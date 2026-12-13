@@ -29,9 +29,9 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .coordinator import AmitimeConfigEntry
+from .coordinator import AmitimeConfigEntry, HeatPumpData
 from .entity import AmitimeEntity
-from .faults import bit_name, code_guess, set_bits
+from .faults import SEVERITIES, decode, severity
 from .protocol import LIVE_FAULT_COUNT, LIVE_FAULT_WORDS
 
 PARALLEL_UPDATES = 0
@@ -40,17 +40,30 @@ PARALLEL_UPDATES = 0
 WORKING_MODES = {0: "standby", 1: "hot_water", 2: "heating"}
 
 
-def _fault_words(raw: Sequence[int]) -> str:
+def _raw(data: HeatPumpData) -> Sequence[int]:
+    assert data.live_raw is not None  # the entity is unavailable without live data
+    return data.live_raw
+
+
+def _fault_words(data: HeatPumpData) -> str:
+    raw = _raw(data)
     return " ".join(f"0x{raw[word]:08X}" for word in LIVE_FAULT_WORDS)
 
 
-def _fault_attributes(raw: Sequence[int]) -> dict[str, Any]:
-    bits = set_bits(raw)
+def _fault_attributes(data: HeatPumpData) -> dict[str, Any]:
+    raw = _raw(data)
+    faults = decode(raw)
     return {
         "words": {str(word): f"0x{raw[word]:08X}" for word in LIVE_FAULT_WORDS},
-        "bits": [bit_name(*b) for b in bits],
-        "codes_guess": [code_guess(*b) for b in bits],
+        "bits": [fault.bit_name for fault in faults],
+        "codes": [fault.label for fault in faults],
+        "faults": [fault.as_dict() for fault in faults],
     }
+
+
+def _fault_severity(data: HeatPumpData) -> str | None:
+    assert data.live is not None
+    return severity(_raw(data), data.live[LIVE_FAULT_COUNT])
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -59,9 +72,9 @@ class AmitimeSensorEntityDescription(SensorEntityDescription):
 
     index: int
     value_fn: Callable[[float], float | int | str | None] = lambda v: v
-    # From the raw u32 words of the whole live frame (bit fields) instead of one float.
-    raw_fn: Callable[[Sequence[int]], str] | None = None
-    attributes_fn: Callable[[Sequence[int]], Mapping[str, Any]] | None = None
+    # From the whole live data (e.g. the raw fault words) instead of one float.
+    data_fn: Callable[[HeatPumpData], str | None] | None = None
+    attributes_fn: Callable[[HeatPumpData], Mapping[str, Any]] | None = None
 
 
 def _temperature(
@@ -197,10 +210,18 @@ SENSOR_DESCRIPTIONS: tuple[AmitimeSensorEntityDescription, ...] = (
     AmitimeSensorEntityDescription(
         key="fault_bits",
         translation_key="fault_bits",
-        index=LIVE_FAULT_WORDS[0],  # not used: raw_fn reads all fault words
+        index=LIVE_FAULT_WORDS[0],  # not used: data_fn reads all fault words
         entity_category=EntityCategory.DIAGNOSTIC,
-        raw_fn=_fault_words,
+        data_fn=_fault_words,
         attributes_fn=_fault_attributes,
+    ),
+    AmitimeSensorEntityDescription(
+        key="fault_severity",
+        translation_key="fault_severity",
+        index=LIVE_FAULT_COUNT,  # not used: data_fn reads the words and the count
+        device_class=SensorDeviceClass.ENUM,
+        options=list(SEVERITIES),
+        data_fn=_fault_severity,
     ),
     AmitimeSensorEntityDescription(
         key="panel_software",
@@ -230,9 +251,8 @@ class AmitimeSensor(AmitimeEntity, SensorEntity):
     @property
     def native_value(self) -> float | int | str | None:
         desc = self.entity_description
-        if desc.raw_fn is not None:
-            raw = self.coordinator.data.live_raw
-            return None if raw is None else desc.raw_fn(raw)
+        if desc.data_fn is not None:
+            return desc.data_fn(self.coordinator.data)
         value = self._value(desc.index)
         return None if value is None else desc.value_fn(value)
 
@@ -241,5 +261,4 @@ class AmitimeSensor(AmitimeEntity, SensorEntity):
         desc = self.entity_description
         if desc.attributes_fn is None:
             return None
-        raw = self.coordinator.data.live_raw
-        return None if raw is None else desc.attributes_fn(raw)
+        return desc.attributes_fn(self.coordinator.data)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 from dataclasses import replace
 from datetime import timedelta
 
@@ -91,6 +92,7 @@ async def test_live_frame_sets_states(
         "sensor.heat_pump_active_faults": "0",
         "sensor.heat_pump_fault_bits": "0x00000000 0x00000000",
         "binary_sensor.heat_pump_outdoor_unit_communication": STATE_ON,
+        "sensor.heat_pump_fault_severity": "none",
     }
     for entity_id, state in expect.items():
         assert hass.states.get(entity_id).state == state, entity_id
@@ -163,19 +165,22 @@ async def test_heater_and_defrost(
 
 
 @pytest.mark.parametrize(
-    ("words", "count", "fault", "outdoor", "bits", "codes"),
+    ("words", "count", "fault", "outdoor", "bits", "codes", "level"),
     [
         # 2026-12-12: E05 + E06 on the panel. Which bit is which code is not known yet.
-        ((0x00060000, 0), 2.0, STATE_ON, STATE_ON, ["w0:17", "w0:18"], ["E05?", "E06?"]),
+        (
+            (0x00060000, 0), 2.0, STATE_ON, STATE_ON,
+            ["w0:17", "w0:18"], ["E05?", "E06?"], "compressor_stops",
+        ),
         # 2026-12-13: S05, outdoor unit switched off. Not counted in idx 4.
-        ((0, 0x00040000), 0.0, STATE_ON, STATE_OFF, ["w1:18"], ["S05"]),
-        # The count alone is a fault too.
-        ((0, 0), 1.0, STATE_ON, STATE_ON, [], []),
-        # A bit never seen: named, not guessed.
-        ((0, 0x00000020), 0.0, STATE_ON, STATE_ON, ["w1:5"], ["w1:5 (unknown)"]),
+        ((0, 0x00040000), 0.0, STATE_ON, STATE_OFF, ["w1:18"], ["S05"], "unit_stops"),
+        # The count alone is a fault too, of unknown kind.
+        ((0, 0), 1.0, STATE_ON, STATE_ON, [], [], "unidentified"),
+        # A bit outside the code table.
+        ((0, 0x00000020), 0.0, STATE_ON, STATE_ON, ["w1:5"], ["w1:5 (unknown)"], "unidentified"),
         # Count missing: the fault words alone decide.
-        ((0, 0x00040000), float("nan"), STATE_ON, STATE_OFF, ["w1:18"], ["S05"]),
-        ((0, 0), float("nan"), "unknown", STATE_ON, [], []),
+        ((0, 0x00040000), float("nan"), STATE_ON, STATE_OFF, ["w1:18"], ["S05"], "unit_stops"),
+        ((0, 0), float("nan"), "unknown", STATE_ON, [], [], "unknown"),  # no data, not a level
     ],
 )
 async def test_faults(
@@ -188,6 +193,7 @@ async def test_faults(
     outdoor: str,
     bits: list[str],
     codes: list[str],
+    level: str,
 ) -> None:
     await _push(hass, socket_a, build_fault_frame(*words, count))
     assert hass.states.get("binary_sensor.heat_pump_fault").state == fault
@@ -199,8 +205,10 @@ async def test_faults(
         "1": f"0x{words[1]:08X}",
     }
     assert fault_bits.attributes["bits"] == bits
-    assert fault_bits.attributes["codes_guess"] == codes
-    expected_count = "unknown" if count != count else str(int(count))
+    assert fault_bits.attributes["codes"] == codes
+    assert [f["bit"] for f in fault_bits.attributes["faults"]] == bits
+    assert hass.states.get("sensor.heat_pump_fault_severity").state == level
+    expected_count = "unknown" if math.isnan(count) else str(int(count))
     assert hass.states.get("sensor.heat_pump_active_faults").state == expected_count
 
 

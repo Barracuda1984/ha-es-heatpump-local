@@ -162,9 +162,23 @@
           "bits": {
             "name": "Set bits"
           },
-          "codes_guess": {
-            "name": "Fault codes (guess)"
+          "codes": {
+            "name": "Fault codes"
+          },
+          "faults": {
+            "name": "Faults"
           }
+        }
+      },
+      "fault_severity": {
+        "name": "Fault severity",
+        "state": {
+          "none": "No fault",
+          "info": "Unit keeps working",
+          "reduced": "Reduced operation",
+          "compressor_stops": "Compressor stops",
+          "unit_stops": "Unit stops",
+          "unidentified": "Unidentified fault"
         }
       },
       "panel_software": {

@@ -113,7 +113,8 @@ Entities update whenever the heat pump sends data (every 10 seconds). They becom
 | Hot water tank heater run time | h | "HWTBH Working Time" |
 | Heating backup heater run time | h | "HBH Working Time" |
 | Active faults | – | Diagnostic. Number of active E faults (unverified, see [Faults](#faults)); S faults are not counted |
-| Fault bits | – | Diagnostic. The raw fault words, e.g. `0x00000000 0x00040000`; attributes list the set bits and the panel codes seen for them |
+| Fault bits | – | Diagnostic. The raw fault words, e.g. `0x00000000 0x00040000`; attributes list the set bits, the panel codes (a `?` marks a guess) and their name and severity |
+| Fault severity | – | Worst active fault: No fault, Unit keeps working, Reduced operation, Compressor stops, Unit stops, Unidentified fault. **Partly a guess**, see [Faults](#faults) |
 | Panel software | – | Diagnostic |
 
 ### Binary sensors
@@ -130,29 +131,35 @@ The settings frame is received but not turned into entities yet; its values are 
 
 ### Faults
 
-The live frame carries two fault words (bit fields) and a fault count. Codes seen so far (panel software 218):
+The live frame carries two fault words (bit fields) and a fault count. What is known (panel software 218):
 
 | Panel | Fault word | Bit | Fault count | Status |
 |-------|-----------|-----|-------------|--------|
-| E05 + E06 together | 0 | 17 and 18 | 2 | Which bit is E05 and which E06 is not known yet (shown as `E05?`, `E06?`) |
-| S05 (no link to the outdoor unit) | 1 | 18 | 0 | Verified by switching the outdoor unit off |
+| S05 alone (no link to the outdoor unit) | 1 | 18 | 0 | ✅ **Verified** by switching the outdoor unit off |
+| E05 + E06 together | 0 | 17 and 18 | 2 | ⚠️ Seen, but which bit is E05 and which E06 is a **guess** |
+| Any other bit | 0 or 1 | | | ⚠️ **Guess**: word 0 = E codes at bit = code + 12, word 1 = S codes at bit = code + 13 |
+
+> [!IMPORTANT]
+> Except for S05, the codes are **guesses** derived from two incidents. A guessed code ends with `?` (e.g. `S07?`) and has `verified: false` in the **Fault bits** attributes. **Fault severity** follows the guessed code, so it is a guess too. The **Fault** on/off state does not depend on any guess.
+
+Names and severities come from Appendix A of the [ES installation manual R32 V8 v3.1](https://energysave.se/media/2025/07/installation-manual-es-energy-save-air-to-water-heat-pump-r32-v8-series_3-1.pdf) ("Heat pump status" column). The codes seen so far carry exactly the texts of that table, so it fits the older units too. Severity levels:
+
+| Severity | Manual says | Examples |
+|----------|-------------|----------|
+| Unit stops | "Unit stops", or the unit stays off until it is repowered | E10–E19, S03 flow switch, S04/S05 communication, S08 defrosting failure, S10, S11 |
+| Compressor stops | "Compressor stops"; usually recovers on its own | E01–E08, S02 low flow, S06/S07 water outlet temperature |
+| Reduced operation | "Quit current defrosting" | S09 |
+| Unit keeps working | Failure shown, unit runs on | S12 |
+| Unidentified fault | A fault the table cannot name (unknown bit, or only the fault count is set) | |
 
 - **Fault** (on/off) is the entity to automate on: it covers both words and the count.
+- **Fault severity** helps to tell a stopped unit from a short protection, within the limits above.
 - **Active faults** seems to count E faults only.
-- **Fault bits** lists the set bits (e.g. `w1:18`) and the codes from the table above; a bit not seen yet shows as `w1:5 (unknown)`.
+- **Fault bits** lists the set bits (e.g. `w1:18`), the codes (`S05`, `S07?`, or `w1:5 (unknown)` outside the table) and for each its name, severity and whether it is verified.
 
-Meaning of the codes seen so far, as the myheatpump.com fault list describes them:
+S07 (compressor stops when the water outlet is above 57 °C in heating or hot water) shows up every few days on the tested unit, mostly during hot water, and clears by itself. If you automate on **Fault**, add a delay (e.g. `for: "00:10:00"`) or use **Fault severity** so short protections like this one do not alert you.
 
-| Code | Meaning |
-|------|---------|
-| E05 | Compressor driver failure |
-| E06 | Module VDC (DC bus) over/under voltage |
-| S05 | Serial port connect error (no link between the indoor controller and the outdoor unit) |
-| S07 | Water outlet temperature too high protection (heating or hot water); not mapped to a bit yet |
-
-S07 shows up every few days on the tested unit, mostly during hot water, and clears by itself. If you automate on **Fault**, add a delay (e.g. `for: "00:10:00"`) so short protections like this one do not alert you.
-
-**When your panel shows a fault**, please download the diagnostics while it is active and open an issue with the code(s) from the panel. That is how the table grows.
+**When your panel shows a fault**, please download the diagnostics while it is active and open an issue with the code(s) from the panel. Every new code confirms or corrects the guess.
 
 ## Diagnostics
 

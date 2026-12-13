@@ -16,8 +16,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import AmitimeConfigEntry, HeatPumpData
 from .entity import AmitimeEntity
-from .faults import OUTDOOR_COMMUNICATION_FAULT, is_set
-from .protocol import LIVE_FAULT_COUNT, LIVE_FAULT_WORDS
+from .faults import OUTDOOR_COMMUNICATION_FAULT, is_active, is_set
+from .protocol import LIVE_FAULT_COUNT
 
 PARALLEL_UPDATES = 0
 
@@ -47,14 +47,8 @@ def _raw(data: HeatPumpData) -> Sequence[int]:
 
 
 def _fault(data: HeatPumpData) -> bool | None:
-    """Any fault word non-zero, or a non-zero fault count.
-
-    The count only covers E faults: it stayed 0 during S05.
-    """
-    if any(_raw(data)[word] for word in LIVE_FAULT_WORDS):
-        return True
-    count = _live(data)[LIVE_FAULT_COUNT]
-    return None if count is None else count > 0
+    """Any fault word non-zero, or a non-zero fault count (it only covers E faults)."""
+    return is_active(_raw(data), _live(data)[LIVE_FAULT_COUNT])
 
 
 def _outdoor_communication(data: HeatPumpData) -> bool:
