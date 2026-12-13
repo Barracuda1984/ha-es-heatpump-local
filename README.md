@@ -141,6 +141,17 @@ The live frame carries two fault words (bit fields) and a fault count. Codes see
 - **Active faults** seems to count E faults only.
 - **Fault bits** lists the set bits (e.g. `w1:18`) and the codes from the table above; a bit not seen yet shows as `w1:5 (unknown)`.
 
+Meaning of the codes seen so far, as the myheatpump.com fault list describes them:
+
+| Code | Meaning |
+|------|---------|
+| E05 | Compressor driver failure |
+| E06 | Module VDC (DC bus) over/under voltage |
+| S05 | Serial port connect error (no link between the indoor controller and the outdoor unit) |
+| S07 | Water outlet temperature too high protection (heating or hot water); not mapped to a bit yet |
+
+S07 shows up every few days on the tested unit, mostly during hot water, and clears by itself. If you automate on **Fault**, add a delay (e.g. `for: "00:10:00"`) so short protections like this one do not alert you.
+
 **When your panel shows a fault**, please download the diagnostics while it is active and open an issue with the code(s) from the panel. That is how the table grows.
 
 ## Diagnostics
