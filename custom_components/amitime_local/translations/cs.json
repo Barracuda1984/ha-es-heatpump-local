@@ -61,6 +61,9 @@
       },
       "fault": {
         "name": "Porucha"
+      },
+      "outdoor_unit_communication": {
+        "name": "Komunikace s venkovní jednotkou"
       }
     },
     "sensor": {
@@ -153,6 +156,9 @@
       "fault_bits": {
         "name": "Bity poruch",
         "state_attributes": {
+          "words": {
+            "name": "Slova poruch"
+          },
           "bits": {
             "name": "Nastavené bity"
           },

@@ -10,8 +10,8 @@ import pytest
 from custom_components.amitime_local.protocol import (
     FRAME_TYPE_LIVE,
     FRAME_TYPE_SETTINGS,
-    LIVE_FAULT_BITS,
     LIVE_FAULT_COUNT,
+    LIVE_FAULT_WORDS,
     Frame,
     FrameDecoder,
     FrameError,
@@ -56,14 +56,17 @@ def test_parse_settings_frame() -> None:
     assert len(frame.values) == 138
 
 
-def test_raw_words_keep_the_fault_bit_field() -> None:
-    """Idx 0 is a bit field sent as raw u32 (2026-12-12: E05 + E06 gave 0x00060000).
-
-    Read as float32 it is a denormal; the raw word must survive unchanged.
+def test_raw_words_keep_the_fault_bit_fields() -> None:
+    """Idx 0 and 1 are bit fields sent as raw u32 (E05 + E06: 0x00060000 in idx 0,
+    S05: 0x00040000 in idx 1). Read as float32 they are denormals; the raw words
+    must survive unchanged.
     """
-    frame = parse_frame(build_fault_frame(0x00060000, 2.0))
-    assert frame.raw[LIVE_FAULT_BITS] == 0x00060000
-    assert frame.values[LIVE_FAULT_BITS] == pytest.approx(5.51013e-40)
+    assert LIVE_FAULT_WORDS == (0, 1)
+    frame = parse_frame(build_fault_frame(0x00060000, 0x00040000, 2.0))
+    assert frame.raw[0] == 0x00060000
+    assert frame.raw[1] == 0x00040000
+    assert frame.values[0] == pytest.approx(5.51013e-40)
+    assert frame.values[1] == pytest.approx(3.67342e-40)
     assert frame.values[LIVE_FAULT_COUNT] == 2.0
     assert frame.values[5:] == LIVE_VALUES[5:]
 
@@ -193,5 +196,5 @@ def test_local_captures_decode_cleanly() -> None:
         assert all(len(f.values) >= 45 for f in frames)
         # No fault during the captures (2026-11-29, normal operation).
         live = [f for f in frames if f.frame_type == FRAME_TYPE_LIVE]
-        assert all(f.raw[LIVE_FAULT_BITS] == 0 for f in live), path.name
+        assert all(f.raw[i] == 0 for f in live for i in LIVE_FAULT_WORDS), path.name
         assert all(f.values[LIVE_FAULT_COUNT] == 0 for f in live), path.name

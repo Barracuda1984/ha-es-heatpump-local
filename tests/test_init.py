@@ -89,7 +89,8 @@ async def test_live_frame_sets_states(
         "binary_sensor.heat_pump_defrost": STATE_OFF,
         "binary_sensor.heat_pump_fault": STATE_OFF,
         "sensor.heat_pump_active_faults": "0",
-        "sensor.heat_pump_fault_bits": "0x00000000",
+        "sensor.heat_pump_fault_bits": "0x00000000 0x00000000",
+        "binary_sensor.heat_pump_outdoor_unit_communication": STATE_ON,
     }
     for entity_id, state in expect.items():
         assert hass.states.get(entity_id).state == state, entity_id
@@ -109,7 +110,7 @@ async def test_disabled_by_default(hass: HomeAssistant, entry: MockConfigEntry) 
     assert disabled == {"refrigerant_liquid_temperature"}
     assert len(er.async_entries_for_config_entry(registry, entry.entry_id)) == len(
         SENSOR_DESCRIPTIONS
-    ) + 6
+    ) + 7
 
 
 async def test_unknown_mode_and_missing_values(
@@ -162,34 +163,42 @@ async def test_heater_and_defrost(
 
 
 @pytest.mark.parametrize(
-    ("bits", "count", "fault", "set_bits", "codes"),
+    ("words", "count", "fault", "outdoor", "bits", "codes"),
     [
-        # 2026-12-12: E05 + E06 on the panel.
-        (0x00060000, 2.0, STATE_ON, [17, 18], ["E05", "E06"]),
-        # Either value alone counts as a fault.
-        (0x00000000, 1.0, STATE_ON, [], []),
-        # A low bit has no code guess (bit - 12 < 1).
-        (0x00000004, 0.0, STATE_ON, [2], []),
-        # Count missing: the bit field alone decides.
-        (0x00020000, float("nan"), STATE_ON, [17], ["E05"]),
-        (0x00000000, float("nan"), "unknown", [], []),
+        # 2026-12-12: E05 + E06 on the panel. Which bit is which code is not known yet.
+        ((0x00060000, 0), 2.0, STATE_ON, STATE_ON, ["w0:17", "w0:18"], ["E05?", "E06?"]),
+        # 2026-12-13: S05, outdoor unit switched off. Not counted in idx 4.
+        ((0, 0x00040000), 0.0, STATE_ON, STATE_OFF, ["w1:18"], ["S05"]),
+        # The count alone is a fault too.
+        ((0, 0), 1.0, STATE_ON, STATE_ON, [], []),
+        # A bit never seen: named, not guessed.
+        ((0, 0x00000020), 0.0, STATE_ON, STATE_ON, ["w1:5"], ["w1:5 (unknown)"]),
+        # Count missing: the fault words alone decide.
+        ((0, 0x00040000), float("nan"), STATE_ON, STATE_OFF, ["w1:18"], ["S05"]),
+        ((0, 0), float("nan"), "unknown", STATE_ON, [], []),
     ],
 )
 async def test_faults(
     hass: HomeAssistant,
     entry: MockConfigEntry,
     socket_a: FakeSocketA,
-    bits: int,
+    words: tuple[int, int],
     count: float,
     fault: str,
-    set_bits: list[int],
+    outdoor: str,
+    bits: list[str],
     codes: list[str],
 ) -> None:
-    await _push(hass, socket_a, build_fault_frame(bits, count))
+    await _push(hass, socket_a, build_fault_frame(*words, count))
     assert hass.states.get("binary_sensor.heat_pump_fault").state == fault
+    assert hass.states.get("binary_sensor.heat_pump_outdoor_unit_communication").state == outdoor
     fault_bits = hass.states.get("sensor.heat_pump_fault_bits")
-    assert fault_bits.state == f"0x{bits:08X}"
-    assert fault_bits.attributes["bits"] == set_bits
+    assert fault_bits.state == f"0x{words[0]:08X} 0x{words[1]:08X}"
+    assert fault_bits.attributes["words"] == {
+        "0": f"0x{words[0]:08X}",
+        "1": f"0x{words[1]:08X}",
+    }
+    assert fault_bits.attributes["bits"] == bits
     assert fault_bits.attributes["codes_guess"] == codes
     expected_count = "unknown" if count != count else str(int(count))
     assert hass.states.get("sensor.heat_pump_active_faults").state == expected_count
@@ -200,7 +209,11 @@ async def test_fault_entities_are_diagnostic_except_the_flag(
 ) -> None:
     registry = er.async_get(hass)
     assert registry.async_get("binary_sensor.heat_pump_fault").entity_category is None
-    for entity_id in ("sensor.heat_pump_active_faults", "sensor.heat_pump_fault_bits"):
+    for entity_id in (
+        "sensor.heat_pump_active_faults",
+        "sensor.heat_pump_fault_bits",
+        "binary_sensor.heat_pump_outdoor_unit_communication",
+    ):
         assert registry.async_get(entity_id).entity_category is EntityCategory.DIAGNOSTIC
 
 
@@ -232,7 +245,7 @@ async def test_diagnostics_redacted(
     assert diag["connection"]["connected"] is True
     assert diag["connection"]["frames"] == 2
     assert diag["live"] == list(LIVE_VALUES)
-    assert diag["live_fault_bits"] == "0x00000000"
+    assert diag["live_fault_words"] == {"0": "0x00000000", "1": "0x00000000"}
     assert len(diag["settings"]) == 138
     assert MAC not in str(diag)
 

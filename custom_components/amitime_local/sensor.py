@@ -6,7 +6,7 @@ myheatpump.com portal on panel software 218 (see CLAUDE.md).
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -31,31 +31,25 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import AmitimeConfigEntry
 from .entity import AmitimeEntity
-from .protocol import LIVE_FAULT_BITS, LIVE_FAULT_COUNT
+from .faults import bit_name, code_guess, set_bits
+from .protocol import LIVE_FAULT_COUNT, LIVE_FAULT_WORDS
 
 PARALLEL_UPDATES = 0
 
 # Panel value → state. Cooling has not been seen yet; unknown values read as None.
 WORKING_MODES = {0: "standby", 1: "hot_water", 2: "heating"}
 
-# Panel fault code for a set bit, guessed from one incident (bits 17 and 18 with
-# E05 and E06 shown on 2026-12-12). Only a guess until a different fault confirms it.
-FAULT_CODE_BIT_OFFSET = 12
+
+def _fault_words(raw: Sequence[int]) -> str:
+    return " ".join(f"0x{raw[word]:08X}" for word in LIVE_FAULT_WORDS)
 
 
-def _set_bits(word: int) -> list[int]:
-    return [bit for bit in range(32) if word >> bit & 1]
-
-
-def _fault_attributes(word: int) -> dict[str, Any]:
-    bits = _set_bits(word)
+def _fault_attributes(raw: Sequence[int]) -> dict[str, Any]:
+    bits = set_bits(raw)
     return {
-        "bits": bits,
-        "codes_guess": [
-            f"E{bit - FAULT_CODE_BIT_OFFSET:02d}"
-            for bit in bits
-            if bit > FAULT_CODE_BIT_OFFSET
-        ],
+        "words": {str(word): f"0x{raw[word]:08X}" for word in LIVE_FAULT_WORDS},
+        "bits": [bit_name(*b) for b in bits],
+        "codes_guess": [code_guess(*b) for b in bits],
     }
 
 
@@ -65,9 +59,9 @@ class AmitimeSensorEntityDescription(SensorEntityDescription):
 
     index: int
     value_fn: Callable[[float], float | int | str | None] = lambda v: v
-    # Read the position as a raw u32 word (bit fields) instead of a float.
-    raw: bool = False
-    attributes_fn: Callable[[int], Mapping[str, Any]] | None = None
+    # From the raw u32 words of the whole live frame (bit fields) instead of one float.
+    raw_fn: Callable[[Sequence[int]], str] | None = None
+    attributes_fn: Callable[[Sequence[int]], Mapping[str, Any]] | None = None
 
 
 def _temperature(
@@ -203,10 +197,9 @@ SENSOR_DESCRIPTIONS: tuple[AmitimeSensorEntityDescription, ...] = (
     AmitimeSensorEntityDescription(
         key="fault_bits",
         translation_key="fault_bits",
-        index=LIVE_FAULT_BITS,
+        index=LIVE_FAULT_WORDS[0],  # not used: raw_fn reads all fault words
         entity_category=EntityCategory.DIAGNOSTIC,
-        raw=True,
-        value_fn=lambda word: f"0x{int(word):08X}",
+        raw_fn=_fault_words,
         attributes_fn=_fault_attributes,
     ),
     AmitimeSensorEntityDescription(
@@ -237,7 +230,10 @@ class AmitimeSensor(AmitimeEntity, SensorEntity):
     @property
     def native_value(self) -> float | int | str | None:
         desc = self.entity_description
-        value = self._raw(desc.index) if desc.raw else self._value(desc.index)
+        if desc.raw_fn is not None:
+            raw = self.coordinator.data.live_raw
+            return None if raw is None else desc.raw_fn(raw)
+        value = self._value(desc.index)
         return None if value is None else desc.value_fn(value)
 
     @property
@@ -245,5 +241,5 @@ class AmitimeSensor(AmitimeEntity, SensorEntity):
         desc = self.entity_description
         if desc.attributes_fn is None:
             return None
-        word = self._raw(desc.index)
-        return None if word is None else desc.attributes_fn(word)
+        raw = self.coordinator.data.live_raw
+        return None if raw is None else desc.attributes_fn(raw)

@@ -9,9 +9,9 @@ Frame layout (all observed on panel software 218):
 - identity: ``01`` + the Wi-Fi module's MAC address + ``01``.
 - length: number of bytes from the type byte to the end of the payload.
 - CRC: CRC16/Modbus over the identity, length, type, reserved bytes and payload.
-- type 1: live values (45 floats, every 10 s). Position 0 is not a float but a
-  fault bit field sent as raw u32 (see ``LIVE_FAULT_BITS``); ``Frame.raw`` keeps
-  the payload words as they came.
+- type 1: live values (45 floats, every 10 s). Positions 0 and 1 are not floats
+  but fault bit fields sent as raw u32 (see ``LIVE_FAULT_WORDS``); ``Frame.raw``
+  keeps the payload words as they came.
 - type 2: settings (136 or 138 floats, every 60 s). Newer panel software
   appends values, so longer payloads are accepted and the known positions
   stay the same.
@@ -39,10 +39,12 @@ FRAME_TYPE_SETTINGS = 2
 # 136 settings values on panel software V2.05 (SectorTll/es-heatpump-local), 138 on 218.
 MIN_VALUES = {FRAME_TYPE_LIVE: 45, FRAME_TYPE_SETTINGS: 136}
 
-# Live frame positions for faults, seen once on 2026-12-12 (panel showed E05 + E06):
-# idx 0 was raw 0x00060000 (bits 17 and 18) and idx 4 was 2; both 0 in normal operation.
-LIVE_FAULT_BITS = 0  # bit field, read it from Frame.raw
-LIVE_FAULT_COUNT = 4  # number of active faults (hypothesis)
+# Live frame positions for faults. Fault words are bit fields: read them from Frame.raw.
+# E05 + E06 (2026-12-12): idx 0 = 0x00060000, idx 4 = 2.
+# S05, outdoor unit off (2026-12-13): idx 1 = 0x00040000, idx 4 = 0.
+# All 0 in normal operation. Idx 2 (mode) and 3 (heater) are not fault words.
+LIVE_FAULT_WORDS = (0, 1)
+LIVE_FAULT_COUNT = 4  # number of active E faults (hypothesis; S05 was not counted)
 
 
 class FrameError(ValueError):

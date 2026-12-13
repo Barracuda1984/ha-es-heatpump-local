@@ -56,15 +56,21 @@ def build_frame_from_payload(
     return b"\xaa\x55" + checked + crc16_modbus(checked).to_bytes(2, "little") + b"\x3a"
 
 
-def build_fault_frame(bits: int, count: float, values: tuple[float, ...] = LIVE_VALUES) -> bytes:
-    """Live frame with the fault bit field (idx 0, raw u32) and fault count (idx 4) set.
+def build_fault_frame(
+    word0: int, word1: int, count: float, values: tuple[float, ...] = LIVE_VALUES
+) -> bytes:
+    """Live frame with the fault words (idx 0 and 1, raw u32) and fault count (idx 4) set.
 
-    As seen on 2026-12-12 with E05 + E06 on the panel: bits 0x00060000, count 2.
+    Seen on the panel: E05 + E06 gave word0 0x00060000 and count 2 (2026-12-12);
+    S05 gave word1 0x00040000 and count 0 (2026-12-13).
     """
-    rest = list(values[1:])
-    rest[3] = count  # idx 4
+    rest = list(values[2:])
+    rest[2] = count  # idx 4
     return build_frame_from_payload(
-        1, bits.to_bytes(4, "little") + struct.pack(f"<{len(rest)}f", *rest)
+        1,
+        word0.to_bytes(4, "little")
+        + word1.to_bytes(4, "little")
+        + struct.pack(f"<{len(rest)}f", *rest),
     )
 
 

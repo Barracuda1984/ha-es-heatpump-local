@@ -28,7 +28,8 @@ AA 55 | identity (8 B) | length (2 B, LE) | type (1 B) | 00 00 | payload: float3
 
 ## Architecture
 
-- `protocol.py`: `FrameDecoder` / `parse_frame` (see above). `Frame.values` are the cleaned floats, `Frame.raw` the same payload as u32 words (for bit fields such as idx 0). No HA imports.
+- `protocol.py`: `FrameDecoder` / `parse_frame` (see above). `Frame.values` are the cleaned floats, `Frame.raw` the same payload as u32 words (for the fault words idx 0 and 1). No HA imports.
+- `faults.py`: fault bits → panel codes, only from a table of observed incidents (`FAULT_CODES`, keyed by word **and** bit: bit 18 is E06? in word 0 and S05 in word 1). No HA imports.
 - `client.py`: `async_probe()` (config flow: connect, wait for the first frame, return it for the MAC) and `W600Listener.run()` (keeps Socket A open, reconnects with growing delays, renews the connection after `IDLE_TIMEOUT` of silence, logs only the first failure in a row as a warning). **Never writes to the socket**: tests assert the fake server received nothing. No HA imports.
 - `coordinator.py`: `AmitimeCoordinator` (push). Frames call `async_set_updated_data`; identical repeats only refresh timestamps. The 30 s update interval only fires when frames stop and fails once live data is older than `STALE_AFTER` (60 s). Frames whose MAC differs from the entry's unique ID are counted and ignored.
 - Socket A takes several clients at once (verified 2026-11-29: the integration's client next to a sniffer, both got every frame).
@@ -38,10 +39,11 @@ AA 55 | identity (8 B) | length (2 B, LE) | type (1 B) | 00 00 | payload: float3
 
 | idx | portal | meaning | unit |
 |---|---|---|---|
-| 0 | – | fault bit field, **raw u32** (as float32 a denormal): `0x00060000` (bits 17, 18) while the panel showed E05 + E06 on 2026-12-12, 0 in all 1033 frames of 2026-11-29 | – |
+| 0 | – | fault word (E group?), **raw u32** (as float32 a denormal): `0x00060000` (bits 17, 18) while the panel showed E05 + E06 on 2026-12-12, 0 in all 1033 frames of 2026-11-29 | – |
+| 1 | – | fault word (S group?), raw u32: `0x00040000` (bit 18) during S05 (outdoor unit switched off on purpose, 2026-12-13), 0 otherwise | – |
 | 2 | Unit Current Working Mode | 0 standby, 1 hot water, 2 heating (cooling: not seen yet) | – |
 | 3 | – (openHAB "ElecInt") | electric heater on: 1 exactly while the AH run time (42) counted up, 16:09–16:19 on 2026-11-29 | – |
-| 4 | – | number of active faults (hypothesis): 2 with E05 + E06 on 2026-12-12, else 0 | – |
+| 4 | – | number of active E faults (hypothesis): 2 with E05 + E06 on 2026-12-12, stayed 0 during S05, else 0 | – |
 | 5 / 6 / 7 | Tuo / Tui / Tup | water outlet / inlet / after plate HX | °C |
 | 8 / 9 | TW / TC | DHW tank / heating-cooling water | °C |
 | 10 / 11 / 12 | TV1 / TV2 / TR | after mixing valve 1 / 2, room | °C |
@@ -62,7 +64,8 @@ AA 55 | identity (8 B) | length (2 B, LE) | type (1 B) | 00 00 | payload: float3
 
 ## Still unverified
 
-- Fault bit ↔ panel code: one incident (E05 + E06 = bits 17 + 18) suggests code E(bit − 12); the "codes_guess" attribute says so, the UI must not present it as fact until a different fault confirms it. Idx 4 as the fault count is a hypothesis from the same incident.
+- Fault bit ↔ panel code: only from observed incidents, never a formula (the old "E = bit − 12" guess failed: S05 is bit 18 of word 1). Verified: w1:18 = S05 (single fault). Unconfirmed: which of w0:17 / w0:18 is E05 and which E06 (seen together). One word per code group (0 = E, 1 = S) is a hypothesis. Idx 4 counts E faults only (hypothesis; S05 was not counted).
+- During S05 the outdoor-unit values (idx 23–28, 32) freeze at their last value instead of going to 0; idx 39–41 changed when the unit came back.
 - Working mode value for cooling (2 = heating and 1 = hot water verified on 2026-11-29 at the end of a hot water cycle).
 - Fields 16 (follows P0), 20 (always 1, openHAB "Thermostat"?), 33 (goes 1 about 6 min before each defrost and 0 in its middle, seen twice: "defrost pending"?), 40, 41; pressures gauge vs. absolute.
 - Defrost: no flag found; the mode stays 2. `binary_sensor.py` derives it from compressor > 0 Hz + fan 1 = 0 + expansion valve = 0, which matched exactly the two defrosts in 2.5 h on 2026-11-29 (16:50:11–16:51:40 and 18:11:52–18:13:12; Tp −3.5 → +38 °C, outlet below inlet) and nothing else.

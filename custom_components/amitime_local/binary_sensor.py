@@ -1,4 +1,4 @@
-"""Binary sensors from the live frame: pumps, electric heater, defrost, fault."""
+"""Binary sensors from the live frame: pumps, electric heater, defrost, faults."""
 
 from __future__ import annotations
 
@@ -10,12 +10,14 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import AmitimeConfigEntry, HeatPumpData
 from .entity import AmitimeEntity
-from .protocol import LIVE_FAULT_BITS, LIVE_FAULT_COUNT
+from .faults import OUTDOOR_COMMUNICATION_FAULT, is_set
+from .protocol import LIVE_FAULT_COUNT, LIVE_FAULT_WORDS
 
 PARALLEL_UPDATES = 0
 
@@ -39,12 +41,25 @@ def _live(data: HeatPumpData) -> Live:
     return data.live
 
 
+def _raw(data: HeatPumpData) -> Sequence[int]:
+    assert data.live_raw is not None  # set together with the live values
+    return data.live_raw
+
+
 def _fault(data: HeatPumpData) -> bool | None:
-    """Any fault bit set, or a non-zero fault count (both seen on 2026-12-12)."""
-    if data.live_raw is not None and data.live_raw[LIVE_FAULT_BITS]:
+    """Any fault word non-zero, or a non-zero fault count.
+
+    The count only covers E faults: it stayed 0 during S05.
+    """
+    if any(_raw(data)[word] for word in LIVE_FAULT_WORDS):
         return True
     count = _live(data)[LIVE_FAULT_COUNT]
     return None if count is None else count > 0
+
+
+def _outdoor_communication(data: HeatPumpData) -> bool:
+    """Off while S05 (no serial link to the outdoor unit) is set."""
+    return not is_set(_raw(data), OUTDOOR_COMMUNICATION_FAULT)
 
 
 def _defrosting(data: HeatPumpData) -> bool | None:
@@ -98,6 +113,13 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[AmitimeBinarySensorEntityDescription, ...] = (
         translation_key="fault",
         device_class=BinarySensorDeviceClass.PROBLEM,
         is_on_fn=_fault,
+    ),
+    AmitimeBinarySensorEntityDescription(
+        key="outdoor_unit_communication",
+        translation_key="outdoor_unit_communication",
+        device_class=BinarySensorDeviceClass.CONNECTIVITY,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        is_on_fn=_outdoor_communication,
     ),
 )
 
