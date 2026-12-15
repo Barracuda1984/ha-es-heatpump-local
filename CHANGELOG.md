@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.1.0] — 2026-12-15
+
+First release: read-only, local heat pump values and faults in Home Assistant, without touching the heat pump or the cloud.
+
+> Upgrading from a beta: the **Fault bits** state and attributes changed during the betas (b2–b4). Update automations or cards that use them; automate on **Fault** or **Fault severity** instead.
+
 ### Added
 - Read-only local integration for Amitime-made heat pumps (ES Energy Save, Heiko Thermal, Neoheat, …) through the USR-W600 Wi-Fi module's Socket A. Nothing is sent to the heat pump and the myheatpump.com cloud keeps working.
 - Config flow: the module's address and port, checked by waiting for the first frame; the module's MAC address is the unique ID; reconfigure flow for a new address.

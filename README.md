@@ -29,7 +29,7 @@ Read your **ES Energy Save** air/water heat pump (made by **Amitime**, also sold
 
 | Heat pump | Panel software | Status | Reported by |
 |-----------|----------------|--------|-------------|
-| ES Energy Save AWC6/19-R32-M indoor controller + 15 kW monobloc | 218 | 🚧 In testing | [@Barracuda1984](https://github.com/Barracuda1984) |
+| ES Energy Save AWC6/19-R32-M indoor controller + 15 kW monobloc | 218 | ✅ Works (0.1.0) | [@Barracuda1984](https://github.com/Barracuda1984) |
 | Other ES AWC…-R32-M (V8) monoblocs | ? | ❓ Expected to work (same controller) | — |
 | Heiko Thermal, Neoheat and other Amitime units with a USR-W600 | ? | ❓ Untested: same frames reported by other projects | — |
 | ES Nordic split units | V2.05 / V2.38 | ❓ Untested: the frames have the same layout, the values may sit elsewhere | — |
