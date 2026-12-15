@@ -136,11 +136,12 @@ The live frame carries two fault words (bit fields) and a fault count. What is k
 | Panel | Fault word | Bit | Fault count | Status |
 |-------|-----------|-----|-------------|--------|
 | S05 alone (no link to the outdoor unit) | 1 | 18 | 0 | ✅ **Verified** by switching the outdoor unit off |
+| S07 alone (water outlet above 57 °C) | 1 | 20 | 0 | ✅ **Verified** in normal operation; the S guess below had predicted it |
 | E05 + E06 together | 0 | 17 and 18 | 2 | ⚠️ Seen, but which bit is E05 and which E06 is a **guess** |
-| Any other bit | 0 or 1 | | | ⚠️ **Guess**: word 0 = E codes at bit = code + 12, word 1 = S codes at bit = code + 13 |
+| Any other bit | 0 or 1 | | | ⚠️ **Guess**: word 0 = E codes at bit = code + 12, word 1 = S codes at bit = code + 13 (fits S05 and S07) |
 
 > [!IMPORTANT]
-> Except for S05, the codes are **guesses** derived from two incidents. A guessed code ends with `?` (e.g. `S07?`) and has `verified: false` in the **Fault bits** attributes. **Fault severity** follows the guessed code, so it is a guess too. The **Fault** on/off state does not depend on any guess.
+> Except for S05 and S07, the codes are **guesses** derived from three incidents. A guessed code ends with `?` (e.g. `S02?`) and has `verified: false` in the **Fault bits** attributes. **Fault severity** follows the guessed code, so it is a guess too. The **Fault** on/off state does not depend on any guess.
 
 Names and severities come from Appendix A of the [ES installation manual R32 V8 v3.1](https://energysave.se/media/2025/07/installation-manual-es-energy-save-air-to-water-heat-pump-r32-v8-series_3-1.pdf) ("Heat pump status" column). The codes seen so far carry exactly the texts of that table, so it fits the older units too. Severity levels:
 
@@ -155,9 +156,9 @@ Names and severities come from Appendix A of the [ES installation manual R32 V8 
 - **Fault** (on/off) is the entity to automate on: it covers both words and the count.
 - **Fault severity** helps to tell a stopped unit from a short protection, within the limits above.
 - **Active faults** seems to count E faults only.
-- **Fault bits** lists the set bits (e.g. `w1:18`), the codes (`S05`, `S07?`, or `w1:5 (unknown)` outside the table) and for each its name, severity and whether it is verified.
+- **Fault bits** lists the set bits (e.g. `w1:18`), the codes (`S07`, `S02?`, or `w1:5 (unknown)` outside the table) and for each its name, severity and whether it is verified.
 
-S07 (compressor stops when the water outlet is above 57 °C in heating or hot water) shows up every few days on the tested unit, mostly during hot water, and clears by itself. If you automate on **Fault**, add a delay (e.g. `for: "00:10:00"`) or use **Fault severity** so short protections like this one do not alert you.
+S07 (compressor stops when the water outlet is above 57 °C in heating or hot water) shows up every few days on the tested unit, mostly during hot water, and clears by itself within a minute or two (the electric heater may finish the hot water). If you automate on **Fault**, add a delay (e.g. `for: "00:10:00"`) or use **Fault severity** so short protections like this one do not alert you.
 
 **When your panel shows a fault**, please download the diagnostics while it is active and open an issue with the code(s) from the panel. Every new code confirms or corrects the guess.
 

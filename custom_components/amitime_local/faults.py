@@ -10,9 +10,12 @@ Observed incidents (panel software 218):
   Which of the two bits is E05 is not known.
 - 2026-12-13: S05 alone (outdoor unit switched off on purpose),
   word 1 = 0x00040000 (bit 18). Verified.
+- 2026-12-15: S07 alone (water outlet above 57 °C during hot water),
+  word 1 = 0x00100000 (bit 20). Verified; it was predicted by the guess below.
 
 Every other bit is decoded by a **guess** that fits these points: word 0 holds
-the E codes at bit = code + 12, word 1 the S codes at bit = code + 13. Guessed
+the E codes at bit = code + 12, word 1 the S codes at bit = code + 13 (two
+verified points: S05 and S07). Guessed
 codes end with "?" and carry ``verified: False``.
 
 Names and severities come from the ES installation manual R32 V8 v3.1,
@@ -84,7 +87,7 @@ CODES: dict[str, tuple[str, str]] = {
 }
 
 # (word position, bit) → code, seen on the panel together with that bit alone.
-VERIFIED: dict[tuple[int, int], str] = {(1, 18): "S05"}
+VERIFIED: dict[tuple[int, int], str] = {(1, 18): "S05", (1, 20): "S07"}
 
 # Guess: word position → (code letter, bit of code 00).
 _WORD_GROUPS: dict[int, tuple[str, int]] = {0: ("E", 12), 1: ("S", 13)}

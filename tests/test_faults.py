@@ -30,6 +30,13 @@ def test_verified_s05() -> None:
     }
 
 
+def test_verified_s07() -> None:
+    """2026-12-15: S07 alone gave word 1 = 0x00100000, as the S guess predicted."""
+    [fault] = decode(_raw(word1=0x00100000))
+    assert (fault.bit_name, fault.label, fault.verified) == ("w1:20", "S07", True)
+    assert fault.severity == "compressor_stops"
+
+
 def test_e05_e06_are_a_guess() -> None:
     """2026-12-12: E05 + E06 shown together, so which bit is which is not known."""
     faults = decode(_raw(word0=0x00060000))
@@ -41,7 +48,7 @@ def test_e05_e06_are_a_guess() -> None:
 @pytest.mark.parametrize(
     ("raw", "label", "fault_severity"),
     [
-        (_raw(word1=1 << 20), "S07?", "compressor_stops"),  # S = bit - 13
+        (_raw(word1=1 << 19), "S06?", "compressor_stops"),  # S = bit - 13
         (_raw(word1=1 << 16), "S03?", "unit_stops"),
         (_raw(word1=1 << 25), "S12?", "info"),
         (_raw(word1=1 << 22), "S09?", "reduced"),
