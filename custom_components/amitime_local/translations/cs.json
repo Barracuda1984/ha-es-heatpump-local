@@ -58,6 +58,12 @@
       },
       "defrost": {
         "name": "Odtávání"
+      },
+      "fault": {
+        "name": "Porucha"
+      },
+      "outdoor_unit_communication": {
+        "name": "Komunikace s venkovní jednotkou"
       }
     },
     "sensor": {
@@ -143,6 +149,37 @@
       },
       "heating_heater_run_time": {
         "name": "Doba chodu záložního topení"
+      },
+      "active_faults": {
+        "name": "Aktivní poruchy"
+      },
+      "fault_bits": {
+        "name": "Bity poruch",
+        "state_attributes": {
+          "words": {
+            "name": "Slova poruch"
+          },
+          "bits": {
+            "name": "Nastavené bity"
+          },
+          "codes": {
+            "name": "Kódy poruch"
+          },
+          "faults": {
+            "name": "Poruchy"
+          }
+        }
+      },
+      "fault_severity": {
+        "name": "Závažnost poruchy",
+        "state": {
+          "none": "Bez poruchy",
+          "info": "Jednotka běží dál",
+          "reduced": "Omezený provoz",
+          "compressor_stops": "Kompresor stojí",
+          "unit_stops": "Jednotka stojí",
+          "unidentified": "Neznámá porucha"
+        }
       },
       "panel_software": {
         "name": "Software panelu"

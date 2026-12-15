@@ -58,6 +58,12 @@
       },
       "defrost": {
         "name": "Defrost"
+      },
+      "fault": {
+        "name": "Fault"
+      },
+      "outdoor_unit_communication": {
+        "name": "Outdoor unit communication"
       }
     },
     "sensor": {
@@ -143,6 +149,37 @@
       },
       "heating_heater_run_time": {
         "name": "Heating backup heater run time"
+      },
+      "active_faults": {
+        "name": "Active faults"
+      },
+      "fault_bits": {
+        "name": "Fault bits",
+        "state_attributes": {
+          "words": {
+            "name": "Fault words"
+          },
+          "bits": {
+            "name": "Set bits"
+          },
+          "codes": {
+            "name": "Fault codes"
+          },
+          "faults": {
+            "name": "Faults"
+          }
+        }
+      },
+      "fault_severity": {
+        "name": "Fault severity",
+        "state": {
+          "none": "No fault",
+          "info": "Unit keeps working",
+          "reduced": "Reduced operation",
+          "compressor_stops": "Compressor stops",
+          "unit_stops": "Unit stops",
+          "unidentified": "Unidentified fault"
+        }
       },
       "panel_software": {
         "name": "Panel software"

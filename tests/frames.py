@@ -42,9 +42,36 @@ SETTINGS_VALUES = (
 
 def build_frame(frame_type: int, values: tuple[float, ...], identity: bytes = IDENTITY) -> bytes:
     """Build a frame the way the panel does (test helper only)."""
-    body = bytes([frame_type, 0, 0]) + struct.pack(f"<{len(values)}f", *values)
+    return build_frame_from_payload(
+        frame_type, struct.pack(f"<{len(values)}f", *values), identity
+    )
+
+
+def build_frame_from_payload(
+    frame_type: int, payload: bytes, identity: bytes = IDENTITY
+) -> bytes:
+    """Build a frame around raw payload bytes."""
+    body = bytes([frame_type, 0, 0]) + payload
     checked = identity + len(body).to_bytes(2, "little") + body
     return b"\xaa\x55" + checked + crc16_modbus(checked).to_bytes(2, "little") + b"\x3a"
+
+
+def build_fault_frame(
+    word0: int, word1: int, count: float, values: tuple[float, ...] = LIVE_VALUES
+) -> bytes:
+    """Live frame with the fault words (idx 0 and 1, raw u32) and fault count (idx 4) set.
+
+    Seen on the panel: E05 + E06 gave word0 0x00060000 and count 2 (2026-12-12);
+    S05 gave word1 0x00040000 and count 0 (2026-12-13).
+    """
+    rest = list(values[2:])
+    rest[2] = count  # idx 4
+    return build_frame_from_payload(
+        1,
+        word0.to_bytes(4, "little")
+        + word1.to_bytes(4, "little")
+        + struct.pack(f"<{len(rest)}f", *rest),
+    )
 
 
 LIVE_FRAME = build_frame(1, LIVE_VALUES)

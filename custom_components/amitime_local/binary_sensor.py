@@ -1,4 +1,4 @@
-"""Binary sensors from the live frame: pumps, electric heater, defrost."""
+"""Binary sensors from the live frame: pumps, electric heater, defrost, faults."""
 
 from __future__ import annotations
 
@@ -10,11 +10,14 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .coordinator import AmitimeConfigEntry
+from .coordinator import AmitimeConfigEntry, HeatPumpData
 from .entity import AmitimeEntity
+from .faults import OUTDOOR_COMMUNICATION_FAULT, is_active, is_set
+from .protocol import LIVE_FAULT_COUNT
 
 PARALLEL_UPDATES = 0
 
@@ -25,15 +28,35 @@ EXPANSION_VALVE = 22
 FAN_1 = 29
 
 
-def _flag(index: int) -> Callable[[Live], bool | None]:
-    def is_on(live: Live) -> bool | None:
-        value = live[index]
+def _flag(index: int) -> Callable[[HeatPumpData], bool | None]:
+    def is_on(data: HeatPumpData) -> bool | None:
+        value = _live(data)[index]
         return None if value is None else value != 0
 
     return is_on
 
 
-def _defrosting(live: Live) -> bool | None:
+def _live(data: HeatPumpData) -> Live:
+    assert data.live is not None  # the entity is unavailable without live data
+    return data.live
+
+
+def _raw(data: HeatPumpData) -> Sequence[int]:
+    assert data.live_raw is not None  # set together with the live values
+    return data.live_raw
+
+
+def _fault(data: HeatPumpData) -> bool | None:
+    """Any fault word non-zero, or a non-zero fault count (it only covers E faults)."""
+    return is_active(_raw(data), _live(data)[LIVE_FAULT_COUNT])
+
+
+def _outdoor_communication(data: HeatPumpData) -> bool:
+    """Off while S05 (no serial link to the outdoor unit) is set."""
+    return not is_set(_raw(data), OUTDOOR_COMMUNICATION_FAULT)
+
+
+def _defrosting(data: HeatPumpData) -> bool | None:
     """Reverse-cycle defrost: compressor running, outdoor fan stopped, expansion valve shut.
 
     The panel keeps reporting the heating mode while it defrosts and no
@@ -42,6 +65,7 @@ def _defrosting(live: Live) -> bool | None:
     and nothing else in two hours of data (compressor start and stop never
     have the fan stopped with the compressor running).
     """
+    live = _live(data)
     values = (live[COMPRESSOR_FREQUENCY], live[FAN_1], live[EXPANSION_VALVE])
     if None in values:
         return None
@@ -53,7 +77,7 @@ def _defrosting(live: Live) -> bool | None:
 class AmitimeBinarySensorEntityDescription(BinarySensorEntityDescription):
     """A state derived from the live frame."""
 
-    is_on_fn: Callable[[Live], bool | None]
+    is_on_fn: Callable[[HeatPumpData], bool | None]
 
 
 BINARY_SENSOR_DESCRIPTIONS: tuple[AmitimeBinarySensorEntityDescription, ...] = (
@@ -78,6 +102,19 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[AmitimeBinarySensorEntityDescription, ...] = (
         device_class=BinarySensorDeviceClass.RUNNING,
         is_on_fn=_defrosting,
     ),
+    AmitimeBinarySensorEntityDescription(
+        key="fault",
+        translation_key="fault",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        is_on_fn=_fault,
+    ),
+    AmitimeBinarySensorEntityDescription(
+        key="outdoor_unit_communication",
+        translation_key="outdoor_unit_communication",
+        device_class=BinarySensorDeviceClass.CONNECTIVITY,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        is_on_fn=_outdoor_communication,
+    ),
 )
 
 
@@ -100,5 +137,5 @@ class AmitimeBinarySensor(AmitimeEntity, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool | None:
-        live = self.coordinator.data.live
-        return None if live is None else self.entity_description.is_on_fn(live)
+        data = self.coordinator.data
+        return None if data.live is None else self.entity_description.is_on_fn(data)

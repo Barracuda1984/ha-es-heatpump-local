@@ -9,6 +9,7 @@ import re
 import pytest
 
 from custom_components.amitime_local.binary_sensor import BINARY_SENSOR_DESCRIPTIONS
+from custom_components.amitime_local.faults import SEVERITIES
 from custom_components.amitime_local.sensor import SENSOR_DESCRIPTIONS, WORKING_MODES
 
 ROOT = Path(__file__).parent.parent / "custom_components" / "amitime_local"
@@ -24,6 +25,7 @@ def test_translation_complete(path: Path) -> None:
     for desc in BINARY_SENSOR_DESCRIPTIONS:
         assert desc.translation_key in data["entity"]["binary_sensor"], desc.translation_key
     assert set(sensors["working_mode"]["state"]) == set(WORKING_MODES.values())
+    assert set(sensors["fault_severity"]["state"]) == set(SEVERITIES)
     assert set(data["config"]["step"]) == {"user", "reconfigure"}
     assert data["device"]["heat_pump"]["name"]
 

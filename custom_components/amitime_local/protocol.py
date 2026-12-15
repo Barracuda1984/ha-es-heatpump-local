@@ -9,9 +9,12 @@ Frame layout (all observed on panel software 218):
 - identity: ``01`` + the Wi-Fi module's MAC address + ``01``.
 - length: number of bytes from the type byte to the end of the payload.
 - CRC: CRC16/Modbus over the identity, length, type, reserved bytes and payload.
-- type 1: live values (45 floats, every 10 s). Type 2: settings (136 or 138
-  floats, every 60 s). Newer panel software appends values, so longer payloads
-  are accepted and the known positions stay the same.
+- type 1: live values (45 floats, every 10 s). Positions 0 and 1 are not floats
+  but fault bit fields sent as raw u32 (see ``LIVE_FAULT_WORDS``); ``Frame.raw``
+  keeps the payload words as they came.
+- type 2: settings (136 or 138 floats, every 60 s). Newer panel software
+  appends values, so longer payloads are accepted and the known positions
+  stay the same.
 
 The integration only reads this stream; it never builds or sends frames.
 """
@@ -35,6 +38,13 @@ FRAME_TYPE_LIVE = 1
 FRAME_TYPE_SETTINGS = 2
 # 136 settings values on panel software V2.05 (SectorTll/es-heatpump-local), 138 on 218.
 MIN_VALUES = {FRAME_TYPE_LIVE: 45, FRAME_TYPE_SETTINGS: 136}
+
+# Live frame positions for faults. Fault words are bit fields: read them from Frame.raw.
+# E05 + E06 (2026-12-12): idx 0 = 0x00060000, idx 4 = 2.
+# S05, outdoor unit off (2026-12-13): idx 1 = 0x00040000, idx 4 = 0.
+# All 0 in normal operation. Idx 2 (mode) and 3 (heater) are not fault words.
+LIVE_FAULT_WORDS = (0, 1)
+LIVE_FAULT_COUNT = 4  # number of active E faults (hypothesis; S05 was not counted)
 
 
 class FrameError(ValueError):
@@ -65,6 +75,7 @@ class Frame:
     frame_type: int
     identity: bytes
     values: tuple[float | None, ...]
+    raw: tuple[int, ...] = ()  # the same payload words as u32 LE, for bit fields
 
     @property
     def mac(self) -> str:
@@ -93,7 +104,8 @@ def parse_frame(raw: bytes) -> Frame:
     if count < MIN_VALUES.get(frame_type, 0):
         raise FrameError(f"type {frame_type} frame with only {count} values")
     values = tuple(_clean(v) for v in struct.unpack(f"<{count}f", payload))
-    return Frame(frame_type, bytes(raw[2:10]), values)
+    words = struct.unpack(f"<{count}I", payload)
+    return Frame(frame_type, bytes(raw[2:10]), values, words)
 
 
 class FrameDecoder:

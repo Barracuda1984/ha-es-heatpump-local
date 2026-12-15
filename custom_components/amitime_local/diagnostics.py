@@ -9,6 +9,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import CONF_HOST
 from .coordinator import AmitimeConfigEntry
+from .protocol import LIVE_FAULT_WORDS
 
 TO_REDACT = {CONF_HOST, "title", "unique_id"}
 
@@ -41,6 +42,12 @@ async def async_get_config_entry_diagnostics(
             "settings_updated": data.settings_updated and data.settings_updated.isoformat(),
             # Raw values by position: unmapped ones are what compatibility reports need.
             "live": list(data.live) if data.live is not None else None,
+            # Bit fields, unreadable as the floats above.
+            "live_fault_words": (
+                {str(i): f"0x{data.live_raw[i]:08X}" for i in LIVE_FAULT_WORDS}
+                if data.live_raw is not None
+                else None
+            ),
             "settings": list(data.settings) if data.settings is not None else None,
         },
         TO_REDACT,
