@@ -3,3 +3,6 @@ pytest>=8.0
 pytest-asyncio>=0.23
 pytest-homeassistant-custom-component>=0.13
 pytest-cov>=5.0
+# habluetooth 10 removed util.recover_adapter, which the pytest-homeassistant-custom-component
+# bluetooth fixture still patches (every test errors at setup). Drop once the plugin catches up.
+habluetooth<10
